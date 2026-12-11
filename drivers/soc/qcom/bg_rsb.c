@@ -466,14 +466,16 @@ static void bgrsb_enable_rsb(struct work_struct *work)
 		goto unlock;
 	}
 	rc = bgrsb_set_ldo(dev, BGRSB_ENABLE_WHEEL_EVENTS);
-	if (rc == 0) {
-		rc = bgrsb_enable(dev, true);
-		if (rc != 0) {
-			pr_err("Failed to send enable command to BG %d\n", rc);
-			bgrsb_set_ldo(dev, BGRSB_DISABLE_WHEEL_EVENTS);
-			dev->bgrsb_current_state = BGRSB_STATE_RSB_CONFIGURED;
-			goto unlock;
-		}
+	if (rc != 0) {
+		pr_err("Failed to enable wheel events %d\n", rc);
+		goto unlock;
+	}
+	rc = bgrsb_enable(dev, true);
+	if (rc != 0) {
+		pr_err("Failed to send enable command to BG %d\n", rc);
+		bgrsb_set_ldo(dev, BGRSB_DISABLE_WHEEL_EVENTS);
+		dev->bgrsb_current_state = BGRSB_STATE_RSB_CONFIGURED;
+		goto unlock;
 	}
 	dev->bgrsb_current_state = BGRSB_STATE_RSB_ENABLED;
 	dev->pending_enable = false;
