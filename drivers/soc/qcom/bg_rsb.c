@@ -342,9 +342,13 @@ void bgrsb_rx_msg(void *data, int len)
 	struct bgrsb_priv *dev =
 		container_of(bgrsb_drv, struct bgrsb_priv, lhndl);
 
+	if (len < 0)
+		len = 0;
+	if (len > (int)sizeof(dev->rx_buf))
+		len = sizeof(dev->rx_buf);
+	memcpy(dev->rx_buf, data, len);
 	dev->bg_resp_cmplt = true;
 	wake_up(&dev->link_state_wait);
-	memcpy(dev->rx_buf, data, len);
 }
 EXPORT_SYMBOL(bgrsb_rx_msg);
 
