@@ -872,6 +872,25 @@ ret_success:
 	return 0;
 }
 
+/*
+ * Runs after every device has resumed, and also after a suspend that was
+ * aborted, so the BG link is up again when the enable work talks to it.
+ */
+static void bg_rsb_complete(struct device *pldev)
+{
+	struct platform_device *pdev = to_platform_device(pldev);
+	struct bgrsb_priv *dev = platform_get_drvdata(pdev);
+
+	mutex_lock(&dev->rsb_state_mutex);
+	if (dev->pending_enable &&
+	    dev->bgrsb_current_state == BGRSB_STATE_RSB_CONFIGURED) {
+		/* Keep autosleep off until bgrsb_tx_msg() holds the system. */
+		__pm_wakeup_event(&dev->bgrsb_ws, 1000);
+		queue_work(dev->bgrsb_wq, &dev->rsb_up_work);
+	}
+	mutex_unlock(&dev->rsb_state_mutex);
+}
+
 static int bg_rsb_suspend(struct device *pldev)
 {
 	struct platform_device *pdev = to_platform_device(pldev);
@@ -884,6 +903,8 @@ static int bg_rsb_suspend(struct device *pldev)
 	if (dev->bgrsb_current_state == BGRSB_STATE_RSB_ENABLED) {
 		if (bgrsb_set_ldo(dev, BGRSB_DISABLE_WHEEL_EVENTS) != 0)
 			goto ret_err;
+		dev->bgrsb_current_state = BGRSB_STATE_RSB_CONFIGURED;
+		dev->pending_enable = true;
 	}
 
 	if (bgrsb_set_ldo(dev, BGRSB_HW_TURN_OFF) == 0) {
@@ -910,6 +931,7 @@ static const struct of_device_id bg_rsb_of_match[] = {
 static const struct dev_pm_ops pm_rsb = {
 	.resume		= bg_rsb_resume,
 	.suspend	= bg_rsb_suspend,
+	.complete	= bg_rsb_complete,
 };
 
 static struct platform_driver bg_rsb_driver = {
